@@ -15,7 +15,7 @@ pnpm add -D @clanker-cleanroom/cursor   # and/or @clanker-cleanroom/claude
 
 1. Docker
 2. Host login for the agent(s) you use:
-   - **Cursor:** `agent login` so `~/.config/cursor/auth.json` exists
+   - **Cursor:** `CURSOR_API_KEY`, or `agent login` so `~/.config/cursor/auth.json` exists
    - **Claude Code:** `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token` — Claude subscription) **or** `ANTHROPIC_API_KEY` in the environment, **or** a Linux host's `~/.claude/.credentials.json`. Checked in that order. macOS keeps Claude Code's login in the Keychain, so on a Mac set one of the two variables:
 
      ```bash

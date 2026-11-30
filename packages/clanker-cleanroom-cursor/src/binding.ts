@@ -1,16 +1,14 @@
-import { access } from "node:fs/promises";
-import { constants as fsConstants } from "node:fs";
-import { homedir } from "node:os";
-
 import {
   asRecord,
   parseAgentJsonOutput,
   readTokenCount,
   type AgentBinding,
   type AgentRunResult,
+  type DockerVolumeMount,
 } from "clanker-cleanroom";
 
-import { CONTAINER_AUTH_PATH, CONTAINER_SESSION_PATH, CURSOR_IMAGE, defaultHostAuthFile } from "./constants.js";
+import { CONTAINER_AUTH_PATH, CONTAINER_SESSION_PATH, CURSOR_IMAGE } from "./constants.js";
+import { credentialsEnv, resolveCursorCredentials } from "./credentials.js";
 import { adaptCursorEvents } from "./trajectory.js";
 
 export const cursorBinding: AgentBinding = {
@@ -31,16 +29,14 @@ export const cursorBinding: AgentBinding = {
     return agentArgs;
   },
   prepare: async () => {
-    const authFile = defaultHostAuthFile(homedir());
-    try {
-      await access(authFile, fsConstants.R_OK);
-    } catch {
-      throw new Error(
-        `Cursor credentials not found at ${authFile}. Run \`agent login\` on the host first.`,
-      );
+    const credentials = await resolveCursorCredentials();
+    const volumes: DockerVolumeMount[] = [];
+    if (credentials.kind === "auth-file") {
+      volumes.push({ host: credentials.file, container: CONTAINER_AUTH_PATH, mode: "ro" });
     }
     return {
-      volumes: [{ host: authFile, container: CONTAINER_AUTH_PATH, mode: "ro" }],
+      volumes,
+      env: credentialsEnv(credentials),
     };
   },
   parseResult: parseCursorResult,

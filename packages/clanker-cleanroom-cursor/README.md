@@ -25,7 +25,7 @@ await cursorAgent.run({ workspace, prompt, model: "auto" });
 
 ## Prerequisites
 
-Run `agent login` on the host so `~/.config/cursor/auth.json` exists.
+Set `CURSOR_API_KEY` **or** run `agent login` on the host so `~/.config/cursor/auth.json` exists (checked in that order). The key is forwarded to the container by name, never on the `docker run` command line. macOS keeps `agent login` in the Keychain and writes no file — set `CURSOR_API_KEY` on a Mac. Either way the agent can read its own credential from inside the container, so prefer a revocable key.
 
 ## Exports
 
@@ -33,7 +33,8 @@ Run `agent login` on the host so `~/.config/cursor/auth.json` exists.
 | --- | --- |
 | `cursorBinding` | Command, prepare, parseResult, adaptEvents |
 | `cursorAgent` | `Agent.fromBinding(cursorBinding)` |
-| `CURSOR_IMAGE` / `CONTAINER_AUTH_PATH` | Image tag and auth mount path |
+| `resolveCursorCredentials` / `credentialsEnv` | Host credential resolution |
+| `CURSOR_IMAGE` / `CONTAINER_AUTH_PATH` / `CURSOR_API_KEY_ENV` | Image tag, auth mount path, and API key env name |
 | `adaptCursorEvents` | Trajectory adapter |
 | `DOCKER_DIR` / `PACKAGE_ROOT` | Dockerfile folder for `buildImages({ dir })` |
 | `@clanker-cleanroom/cursor/register` | Side-effect: `registerBinding("cursor", cursorBinding)` |
