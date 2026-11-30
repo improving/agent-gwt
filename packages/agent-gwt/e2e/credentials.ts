@@ -6,7 +6,7 @@ import {
   CLAUDE_OAUTH_TOKEN_ENV,
   defaultClaudeHostCredentialsFile,
 } from "@clanker-cleanroom/claude";
-import { defaultHostAuthFile } from "@clanker-cleanroom/cursor";
+import { CURSOR_API_KEY_ENV, defaultHostAuthFile } from "@clanker-cleanroom/cursor";
 
 /** Same sources as resolveClaudeCredentials(), as a sync yes/no for skip decisions. */
 export function hasClaudeCredential(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -20,7 +20,9 @@ export function hasClaudeCredential(env: NodeJS.ProcessEnv = process.env): boole
   );
 }
 
-/** Same check cursorBinding.prepare makes before the container starts. */
-export function hasCursorCredential(): boolean {
-  return existsSync(defaultHostAuthFile(homedir()));
+/** Same sources as resolveCursorCredentials(), as a sync yes/no for skip decisions. */
+export function hasCursorCredential(env: NodeJS.ProcessEnv = process.env): boolean {
+  const apiKey = env[CURSOR_API_KEY_ENV];
+
+  return (apiKey !== undefined && apiKey !== "") || existsSync(defaultHostAuthFile(homedir()));
 }
