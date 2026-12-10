@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 
 import { isAbortError } from "./abort-error.js";
-import { forceRemoveContainerTree } from "./cancel.js";
+import { forceRemoveContainer } from "./cancel.js";
 import type { BuildDockerRunArgsOptions, DockerRunResult, DockerRunner } from "./types.js";
 
 export type {
@@ -52,7 +52,7 @@ export const runDocker: DockerRunner = (args, options = {}) =>
       void (async () => {
         if (containerName !== undefined && containerName !== "") {
           try {
-            await forceRemoveContainerTree(containerName);
+            await forceRemoveContainer(containerName);
           } catch {
             // Best-effort cleanup; still abort the promise below.
           }
@@ -116,6 +116,10 @@ function createAbortError(): Error {
 
 export function buildDockerRunArgs(options: BuildDockerRunArgsOptions): string[] {
   const args = ["run", "--rm", "-i", "--user", `${options.uid}:${options.gid}`];
+
+  if (options.runtime !== undefined && options.runtime !== "") {
+    args.push("--runtime", options.runtime);
+  }
 
   if (options.name !== undefined && options.name !== "") {
     args.push("--name", options.name);
