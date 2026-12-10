@@ -47,6 +47,24 @@ describe("buildDockerRunArgs", () => {
       has_name_and_labels,
     },
   });
+
+  test("includes --runtime when provided", {
+    when: {
+      building_args_with_runtime,
+    },
+    then: {
+      has_runtime,
+    },
+  });
+
+  test("enables interactive stdin so the prompt can be piped into the container", {
+    when: {
+      building_args,
+    },
+    then: {
+      enables_interactive_stdin,
+    },
+  });
 });
 
 function building_args(this: Context) {
@@ -130,9 +148,8 @@ function building_args_with_name_and_labels(this: Context) {
     workdir: "/workspace",
     name: "clanker-test",
     labels: {
-      "clanker.name": "clanker-test",
-      "clanker.root": "clanker-root",
-      "clanker.parent": "clanker-parent",
+      "app": "clanker-test",
+      "env": "ci",
     },
     command: ["true"],
   });
@@ -141,7 +158,27 @@ function building_args_with_name_and_labels(this: Context) {
 function has_name_and_labels(this: Context) {
   expect(this.args).toContain("--name");
   expect(this.args[this.args.indexOf("--name") + 1]).toBe("clanker-test");
-  expect(this.args).toContain("clanker.name=clanker-test");
-  expect(this.args).toContain("clanker.root=clanker-root");
-  expect(this.args).toContain("clanker.parent=clanker-parent");
+  expect(this.args).toContain("app=clanker-test");
+  expect(this.args).toContain("env=ci");
+}
+
+function building_args_with_runtime(this: Context) {
+  this.args = buildDockerRunArgs({
+    image: "example:local",
+    uid: 1,
+    gid: 1,
+    workdir: "/workspace",
+    runtime: "sysbox-runc",
+    command: ["true"],
+  });
+}
+
+function has_runtime(this: Context) {
+  expect(this.args).toContain("--runtime");
+  expect(this.args[this.args.indexOf("--runtime") + 1]).toBe("sysbox-runc");
+}
+
+function enables_interactive_stdin(this: Context) {
+  expect(this.args[0]).toBe("run");
+  expect(this.args).toContain("-i");
 }

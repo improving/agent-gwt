@@ -1,7 +1,4 @@
-import type { Remaps } from "./path-remaps.js";
 import type { TrajectoryEvent, TrajectoryKind } from "./trajectory/types.js";
-
-export type { Remaps } from "./path-remaps.js";
 
 export type TokenUsage = {
   inputTokens: number | null;
@@ -24,12 +21,11 @@ export type RunAgentOptions = {
   /** Override the agent's default image (e.g. for one-off local tags). */
   image?: string;
   /**
-   * Path remaps nested into the agent container for Docker-outside-of-Docker.
-   * Not applied to this run's mounts — descendants read them from the environment
-   * and rewrite their `-v` host paths. See `CLANKER_PATH_REMAPS`.
+   * Docker `--runtime` for the agent container (e.g. `sysbox-runc` when the agent
+   * or its scripts need to spawn nested containers).
    */
-  remaps?: Remaps;
-  /** Cancel the in-flight `docker run` (and DooD descendants) when aborted. */
+  runtime?: string;
+  /** Cancel the in-flight `docker run` when aborted. */
   signal?: AbortSignal;
 };
 
@@ -58,10 +54,12 @@ export type DockerRunOptions = {
    * appearing on the host command line.
    */
   env?: Record<string, string>;
-  /** When aborted, force-remove {@link containerName} (and DooD descendants) and reject. */
+  /** When aborted, force-remove {@link containerName} and reject. */
   signal?: AbortSignal;
   /** Name passed to `docker run --name`; required for reliable abort cleanup. */
   containerName?: string;
+  /** Bytes written to `docker run -i` stdin (e.g. the agent prompt). */
+  input?: string;
 };
 
 export type DockerRunner = (args: string[], options?: DockerRunOptions) => Promise<DockerRunResult>;
@@ -85,8 +83,10 @@ export type BuildDockerRunArgsOptions = {
   volumes?: DockerVolumeMount[];
   /** Unique `docker run --name` so abort can `docker rm -f` this container. */
   name?: string;
-  /** `--label key=value` pairs (e.g. DooD cancel tree labels). */
+  /** `--label key=value` pairs. */
   labels?: Record<string, string>;
+  /** Docker `--runtime` (e.g. `sysbox-runc`). */
+  runtime?: string;
 };
 
 export type EnsureDockerImageOptions = {

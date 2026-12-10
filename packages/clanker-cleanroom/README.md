@@ -9,6 +9,8 @@ This package is the shared runtime: `Agent`, docker orchestration, image build/r
 
 For Given/When/Then test steps on top of this library, see [`agent-gwt`](../agent-gwt).
 
+> **Note:** `Agent.run` shells out to the Docker CLI on the machine where your app runs. If that app itself is a container, it needs an isolated Docker runtime — install [Sysbox](https://github.com/nestybox/sysbox) on the host and start **your** app with `--runtime=sysbox-runc` (see [Sysbox Docker-in-Docker](https://github.com/nestybox/sysbox/blob/master/docs/user-guide/dind.md)). Do not mount the host Docker socket into the app container. If the *agent* container must spawn nested containers (and your app is not already under Sysbox), pass `runtime: "sysbox-runc"` to `Agent.run`.
+
 ## Install
 
 ```bash
@@ -120,7 +122,7 @@ Convenience instances live on the agent packages (`cursorAgent` / `claudeAgent` 
 
 ### Cancel / AbortSignal
 
-Pass an `AbortSignal` to stop an in-flight run promptly (force-remove the named container and any nested DooD descendants). The promise rejects with `AgentAbortError` (`error.name === "AbortError"`), which carries best-effort `result` metrics from whatever trajectory was written before abort.
+Pass an `AbortSignal` to stop an in-flight run promptly (force-remove the named container). The promise rejects with `AgentAbortError` (`error.name === "AbortError"`), which carries best-effort `result` metrics from whatever trajectory was written before abort.
 
 ```ts
 import "@clanker-cleanroom/cursor/register";
@@ -215,36 +217,6 @@ const trajectory = await agent.trajectory();
 - Each run streams CLI NDJSON to `/agent/output/trajectory`. Inspect with `agent.trajectory()` or `parseTrajectory(ndjson, kind, adaptEvents)`.
 - Paths must be relative (no `..`); `write` accepts `string | Uint8Array`
 
-### Nested agents (Docker-outside-of-Docker)
-
-When an agent container itself calls `Agent.run` against the **host** Docker socket, `-v` paths must be host paths. Pass `remaps` on the **outer** run to nest a prefix map into the child; that run’s own mounts are **not** rewritten. Inner runs read `CLANKER_PATH_REMAPS` and rewrite every volume host path before `docker run`. Additional `remaps` on an inner run are composed through the inherited map so nesting always resolves to the root host — inner code does not forward remaps manually.
-
-```ts
-import "@clanker-cleanroom/cursor/register";
-import { Agent } from "clanker-cleanroom";
-
-// Host: inject remaps for descendants; this run's -v hosts stay as given
-await new Agent("cursor").run({
-  workspace: "/tmp/ws",
-  prompt: "…",
-  remaps: {
-    "/inside/path": "/host/path",
-  },
-});
-
-// Inside Agent:1 — no remaps in code; volumes under /inside/path are rewritten to /host/path
-// await new Agent("cursor").run({ workspace: "/inside/path/job", prompt: "…" });
-```
-
-| Level | `run({ remaps })` | This run’s `-v` hosts | Child receives |
-| ----- | ----------------- | --------------------- | -------------- |
-| Host | `R0` | Unchanged | `R0` via `CLANKER_PATH_REMAPS` |
-| Nested | optional `R1` | Rewritten with inherited | `compose(inherited, R1)` |
-
-Keys and values should be absolute paths. The longest matching key prefix wins.
-
-Nested containers are siblings on the **host** Docker daemon, not cgroup children of the outer container. Every agent `docker run` gets a unique `--name` plus labels (`clanker.name`, `clanker.parent`, `clanker.root`) and injects `CLANKER_DOCKER_NAME` / `CLANKER_DOCKER_ROOT` into the child (same pattern as remaps). Host `signal.abort()` runs `forceRemoveContainerTree` so DooD descendants are reaped even when the outer Node process never gets to clean up.
-
 ## Isolation
 
 - **Credentials only** — agent packages mount credentials only (no host settings/MCP/skills)
@@ -266,8 +238,6 @@ Nested containers are siblings on the **host** Docker daemon, not cgroup childre
 | `buildImages(opts?)`                         | Topo-build a Dockerfile folder (default: base image only)      |
 | `createAgent(binding)` / `Agent.fromBinding` | Wrap a custom binding                                          |
 | `runBoundAgent(binding, options)`            | Shared docker orchestration                                    |
-| `remaps` / `CLANKER_PATH_REMAPS`             | Nested DooD path remaps (inject down, apply on inner runs)     |
-| `CLANKER_DOCKER_NAME` / `forceRemoveContainerTree` | DooD cancel tree identity + subtree cleanup              |
 | `AgentRunResult`                             | Normalized metrics; missing fields are `null`                  |
 | `resolveImage` / `readRegistry`              | Read `clanker-cleanroom.images.json`                           |
 | `ensureDockerImage`                          | Assert an image exists (`docker image inspect`)                |
